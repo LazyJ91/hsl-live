@@ -18,6 +18,8 @@ html,body{margin:0;height:100%;font:15px/1.4 system-ui,-apple-system,"Segoe UI",
 #dot.on{background:#2fae4e;animation:p 1.5s infinite}
 @keyframes p{50%{opacity:.35}}
 #f{flex:1;min-width:0;font-size:16px;padding:8px 10px;border:1px solid #ccd;border-radius:10px}
+#me{flex:none;width:44px;height:40px;border:1px solid #ccd;border-radius:10px;background:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
+#me.on{background:#ff7a1a;border-color:#ff7a1a;color:#fff}
 #info{position:fixed;z-index:500;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 14px);background:var(--bg);border-radius:14px;padding:12px 14px;box-shadow:0 2px 12px #0003}
 #info h2{margin:0 0 2px;font-size:20px}
 #info .x{float:right;border:0;background:none;font-size:22px;line-height:1;padding:4px 8px;cursor:pointer}
@@ -33,6 +35,7 @@ html,body{margin:0;height:100%;font:15px/1.4 system-ui,-apple-system,"Segoe UI",
   <span id="dot"></span>
   <span class="count"><b id="n">0</b> buses</span>
   <input id="f" type="search" placeholder="Filter line, e.g. 550" autocomplete="off" inputmode="text">
+  <button id="me" aria-label="Show my location"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button>
 </div>
 <div id="info" hidden></div>
 
@@ -193,6 +196,31 @@ if (typeof L === 'undefined') {
       if (d < bd) { bd = d; best = b; }
     }
     if (best) { sel = best.key; showInfo(best); } else close();
+  });
+
+  // Your own location
+  const meBtn = document.getElementById('me');
+  let watch = null, meDot = null, meAcc = null, meLL = null;
+  meBtn.addEventListener('click', () => {
+    if (!('geolocation' in navigator)) { fail('This browser can\'t share your location.'); return; }
+    if (watch !== null) { if (meLL) map.setView(meLL, Math.max(map.getZoom(), 15)); return; }
+    meBtn.classList.add('on');
+    let first = true;
+    watch = navigator.geolocation.watchPosition(pos => {
+      meLL = [pos.coords.latitude, pos.coords.longitude];
+      if (!meDot) {
+        meAcc = L.circle(meLL, {radius: pos.coords.accuracy, color: '#ff7a1a', weight: 1, fillOpacity: 0.12, interactive: false}).addTo(map);
+        meDot = L.circleMarker(meLL, {radius: 8, color: '#fff', weight: 3, fillColor: '#ff7a1a', fillOpacity: 1, interactive: false}).addTo(map);
+      } else {
+        meDot.setLatLng(meLL); meAcc.setLatLng(meLL).setRadius(pos.coords.accuracy);
+      }
+      if (first) { first = false; map.setView(meLL, Math.max(map.getZoom(), 15)); }
+    }, err => {
+      navigator.geolocation.clearWatch(watch); watch = null; meBtn.classList.remove('on');
+      fail(err.code === 1
+        ? 'Location is blocked. On iPhone: Settings → Privacy & Security → Location Services → Safari Websites → While Using the App, then reload and tap the button again.'
+        : 'Couldn\'t get your location right now. Try again in a moment.');
+    }, {enableHighAccuracy: true, maximumAge: 5000});
   });
 
   function close() { sel = null; info.hidden = true; }
