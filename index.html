@@ -44,7 +44,8 @@ html,body{margin:0;height:100%;font:15px/1.4 system-ui,-apple-system,"Segoe UI",
 <script>
 function fail(msg) {
   const e = document.getElementById('err');
-  e.textContent = msg; e.hidden = false;
+  e.textContent = msg + ' (Tap to close.)'; e.hidden = false;
+  e.onclick = () => { e.hidden = true; };
 }
 window.addEventListener('error', ev => {
   fail('Something went wrong: ' + (ev.message || 'unknown error') +
